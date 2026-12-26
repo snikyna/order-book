@@ -16,6 +16,7 @@ Needs a C++20 compiler and `make` (on macOS: `xcode-select --install`).
 make test    # unit + fuzz tests, with address and UB sanitizers
 make demo    # small walkthrough of a book
 make bench   # throughput and latency of both books
+make python  # Python bindings (see below)
 ```
 
 ## Features
@@ -33,6 +34,33 @@ auto on_trade = [](const ob::Trade& t) { /* ... */ };
 book.submit({1, ob::Side::Sell, ob::Type::Limit, 101, 50}, on_trade);
 book.submit({2, ob::Side::Buy, ob::Type::Limit, 101, 20}, on_trade);  // trades 20 @ 101
 ```
+
+## Use it from Python
+
+The bindings use the standard library's `ctypes`, so there is nothing to install.
+
+```bash
+make python        # build
+make test-python   # test
+PYTHONPATH=python python3 examples/market_maker.py
+```
+
+```python
+from orderbook import OrderBook, Side, Type
+
+book = OrderBook(1, 20_000)  # accepted price range, in ticks
+book.submit(1, Side.SELL, 101, 50)
+result = book.submit(2, Side.BUY, 101, 20)
+result.filled, result.trades  # 20, [Trade(maker=1, taker=2, price=101, qty=20)]
+book.best(Side.SELL), book.depth(Side.SELL)  # 101, [(101, 30)]
+```
+
+Prices are integer ticks and sizes integer lots, so convert float prices first:
+`round(price / tick)`.
+
+Crossing into Python costs far more than matching: on an Apple M1, adding an
+order takes about 2 µs from Python and a cancel about 0.6 µs, against roughly
+23 ns per event in C++. For heavy workloads, keep the event loop in C++.
 
 ## What makes FastBook fast
 
@@ -72,5 +100,4 @@ Single instrument, single-threaded, and no self-trade prevention.
 ## Next steps
 
 - Replay real exchange data (e.g. NASDAQ ITCH) instead of synthetic flow
-- Python bindings, to use the engine from a strategy backtester
 - Profile the tail latency

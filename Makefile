@@ -1,5 +1,6 @@
 CXX ?= c++
 CXXFLAGS := -std=c++20 -Wall -Wextra -Wpedantic -Werror -Iinclude
+PYTHON ?= python3
 HEADERS := $(wildcard include/ob/*.hpp)
 
 all: build/demo build/bench build/tests
@@ -14,6 +15,9 @@ build/bench: bench/bench.cpp $(HEADERS) | build
 build/tests: tests/test_books.cpp $(HEADERS) | build
 	$(CXX) $(CXXFLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all $< -o $@
 
+python/orderbook/_ob.so: python/orderbook/capi.cpp $(HEADERS)
+	$(CXX) $(CXXFLAGS) -O3 -DNDEBUG -fPIC -shared -fvisibility=hidden $< -o $@
+
 build:
 	mkdir -p build
 
@@ -23,7 +27,10 @@ bench: build/bench
 	./build/bench
 demo: build/demo
 	./build/demo
+python: python/orderbook/_ob.so
+test-python: python
+	PYTHONPATH=python $(PYTHON) tests/test_python.py
 clean:
-	rm -rf build
+	rm -rf build python/orderbook/_ob.so
 
-.PHONY: all test bench demo clean
+.PHONY: all test bench demo python test-python clean
